@@ -1,133 +1,135 @@
 # Transcribe
 
-Saca el transcript de cualquier video o audio directamente en tu navegador, con tiempos y traducción opcional. Tus archivos no salen de tu equipo: no hay servidor, ni cuentas, ni claves de API.
+Get the transcript of any video or audio file right in your browser, with timestamps and optional translation. Your files never leave your device: there's no server, no account and no API key.
 
-Basado en [subvid.app](https://github.com/midudev/subvid.app). Reutiliza su transcripción con Whisper, su detección de idioma, su extracción de audio y su traducción, pero sin el editor de subtítulos ni la exportación de video.
+Based on [subvid.app](https://github.com/midudev/subvid.app). It reuses its Whisper transcription, language detection, audio extraction and translation, without the subtitle editor or the video export.
 
-## Qué hace
+## What it does
 
-1. **Eliges un archivo**: MP4, MOV, WebM, MKV, MP3, WAV, M4A, OGG… Lo arrastras o lo buscas.
-2. **Opciones**:
-   - **Idioma del audio**: se detecta solo, o lo eliges a mano si se equivoca.
-   - **Modelo**: **Base** (más rápido) o **Small** (más preciso, pero pesa unas 3 veces más y tarda más).
-3. **Ves el proceso**: extraer el audio → descargar el modelo (MB y %) → detectar el idioma → transcribir (fragmento N de M, %). También muestra el tiempo transcurrido, cuánto falta aproximadamente y si usa la GPU (WebGPU) o la CPU. El texto aparece en vivo mientras transcribe, y puedes cancelar en cualquier momento.
-4. **Dos vistas**, sin volver a transcribir:
-   - **Con tiempos**: `[01:23] texto…`. Clic en el tiempo para saltar a ese momento del video o audio.
-   - **Texto corrido**: agrupado en párrafos. Clic en una frase para saltar a ese momento.
-5. **Corregir**: en la vista con tiempos, haz clic en una frase y edítala (Enter para terminar). Si ya estaba traducida, su traducción queda marcada y aparece el botón **Traducir lo editado**.
-6. **Traducir**: elige el idioma y pulsa **Traducir**. La traducción aparece en una columna al lado y la puedes ocultar con **Mostrar traducción**.
-7. **Exportar**: **Copiar**, **.txt** o **.docx**, con el original, la traducción o ambos, en la vista que tengas elegida (con tiempos o texto corrido).
+1. **Pick a file**: MP4, MOV, WebM, MKV, MP3, WAV, M4A, OGG… Drop it in or browse for it.
+2. **Options**:
+   - **Audio language**: detected automatically, or chosen by hand if detection gets it wrong.
+   - **Model**: **Base** (faster) or **Small** (more accurate, but about 3 times larger and slower).
+3. **Follow the progress**: extract the audio → download the model (MB and %) → detect the language → transcribe (chunk N of M, %). It also shows the elapsed time, roughly how long is left, and whether it runs on the GPU (WebGPU) or the CPU. The text appears live while it transcribes.
+4. **Pause or cancel** with the buttons next to **Transcribe**:
+   - **Pause** (‖) stops once the current 30 s chunk finishes, and **Resume** (▶) picks up from there. The elapsed time and the estimate don't count the time spent paused.
+   - **Cancel** (✕) asks for confirmation first, so a stray click doesn't throw away the run.
+5. **Two views**, without transcribing again:
+   - **With timestamps**: `[01:23] text…`. Click a timestamp to jump to that moment in the video or audio.
+   - **Plain text**: grouped into paragraphs. Click a sentence to jump to that moment.
+6. **Fix the text**: in the timestamped view, click a sentence and edit it (Enter to finish). If it was already translated, its translation is marked as out of date and a **Translate edits** button appears.
+7. **Translate**: choose a language and press **Translate**. The translation appears in a column alongside, and **Show translation** hides or shows it.
+8. **Export**: **Copy**, **.txt** or **.docx**, with the original, the translation or both, in the view you have selected (timestamps or plain text).
 
-> No guarda historial. Lo que no exportes se pierde al recargar o cerrar la página; la app te avisa antes de salir.
+> There's no history. Anything you don't export is lost when you reload or close the page; the app warns you before you leave.
 
-## Requisitos
+## Requirements
 
-| Necesitas | Versión | Cómo revisarlo |
+| You need | Version | How to check |
 | --- | --- | --- |
-| [Node.js](https://nodejs.org) | 24 o más reciente | `node -v` |
-| [pnpm](https://pnpm.io) | Reciente (probado con la 12) | `pnpm -v` |
-| Navegador | Chrome o Edge recientes (recomendado) | — |
-| Internet | Solo la primera vez que usas cada modelo | — |
+| [Node.js](https://nodejs.org) | 24 or later | `node -v` |
+| [pnpm](https://pnpm.io) | Recent (tested with 12) | `pnpm -v` |
+| Browser | Recent Chrome or Edge (recommended) | — |
+| Internet | Only the first time you use each model | — |
 
-Si no tienes pnpm, instálalo con:
+If you don't have pnpm, install it with:
 
 ```sh
 npm install -g pnpm
 ```
 
-### Sobre el navegador
+### About the browser
 
-- **Chrome o Edge**: usan la GPU (WebGPU), que es unas 2 veces más rápida. Chrome además trae un **traductor integrado** que no necesita descargar modelos desde la app.
-- **Firefox**: funciona, pero transcribe con la CPU (más lento) y traduce con los modelos locales.
-- **Safari**: no lo he probado.
+- **Chrome or Edge**: use the GPU (WebGPU), which is about 2 times faster. Chrome also has a **built-in translator**, so the app doesn't need to download translation models.
+- **Firefox**: works, but transcribes on the CPU (slower) and translates with the local models.
+- **Safari**: not tested.
 
-## Cómo correrlo
+## Running it
 
-### 1. Instalar las dependencias (solo la primera vez)
+### 1. Install the dependencies (first time only)
 
-Abre una terminal en la carpeta del proyecto:
+Open a terminal in the project folder:
 
 ```sh
-cd C:\Users\Caliche\Videos\transcribe.app
 pnpm install
 ```
 
-### 2. Arrancar la app
+### 2. Start the app
 
 ```sh
 pnpm dev
 ```
 
-Abre en el navegador:
+Open it in your browser:
 
-- Español: <http://localhost:4321/>
-- Inglés: <http://localhost:4321/en/>
+- English: <http://localhost:4321/en/>
+- Spanish: <http://localhost:4321/>
 
-Para detenerla, presiona `Ctrl + C` en la terminal.
+To stop it, press `Ctrl + C` in the terminal.
 
-### 3. Usarla
+### 3. Use it
 
-1. Arrastra un video o audio a la zona de arriba a la izquierda.
-2. Elige el idioma del audio (o déjalo en "Detectar automáticamente") y el modelo.
-3. Pulsa **Transcribir** y sigue el avance en el panel **Proceso**.
-4. Cuando termine, cambia de vista, corrige, traduce o exporta.
+1. Drop a video or audio file on the area at the top left.
+2. Choose the audio language (or leave it on "Detect automatically") and the model.
+3. Press **Transcribe** and follow along in the **Progress** panel.
+4. When it finishes, switch views, fix the text, translate or export.
 
-### La primera vez tarda más
+### The first run takes longer
 
-La primera transcripción descarga cosas que después quedan guardadas en la caché del navegador:
+The first transcription downloads a few things, which then stay in the browser cache:
 
-| Qué | De dónde | Cuándo |
+| What | From | When |
 | --- | --- | --- |
-| Modelo Whisper base (~190 MB con GPU) o small (unas 3 veces más) | Hugging Face | La primera vez que usas cada modelo |
-| Motor ONNX Runtime | jsDelivr | La primera vez |
-| FFmpeg (~32 MB) | jsDelivr | Solo si el navegador no puede leer el archivo por sí mismo |
-| Traductor | Chrome, o un modelo local de Hugging Face (de ~110 MB hasta casi 900 MB según el par de idiomas) | La primera vez que traduces entre esos idiomas |
+| Whisper base model (~190 MB on the GPU) or small (about 3 times larger) | Hugging Face | The first time you use each model |
+| ONNX Runtime engine | jsDelivr | The first time |
+| FFmpeg (~32 MB) | jsDelivr | Only if the browser can't read the file on its own |
+| Translator | Chrome, or a local model from Hugging Face (from ~110 MB to almost 900 MB depending on the language pair) | The first time you translate between those languages |
 
-Después de eso, transcribir es mucho más rápido. Por ejemplo, un audio de 53 s tardó 49 s la primera vez (incluida la descarga) y 30 s las siguientes, con la GPU.
+After that, transcribing is much faster. For example, a 53 s clip took 49 s the first time (download included) and 30 s afterwards, on the GPU.
 
-## Otros comandos
+## Other commands
 
 ```sh
-pnpm test                    # pruebas de la lógica del transcript
-pnpm check                   # revisión de tipos
-pnpm build                   # genera la versión final en dist/
-pnpm preview                 # sirve dist/ en http://localhost:4321
-pnpm dev --port 4400         # usar otro puerto si el 4321 está ocupado
+pnpm test                    # tests for the transcript logic
+pnpm check                   # type check
+pnpm build                   # build the final version into dist/
+pnpm preview                 # serve dist/ at http://localhost:4321
+pnpm dev --port 4400         # use another port if 4321 is taken
 ```
 
-## Problemas comunes
+## Common problems
 
-| Problema | Solución |
+| Problem | Fix |
 | --- | --- |
-| `pnpm` no se reconoce | Instálalo con `npm install -g pnpm` y abre una terminal nueva. |
-| Error sobre la versión de Node | Actualiza Node.js a la versión 24 o más reciente. |
-| El puerto 4321 está ocupado | `pnpm dev --port 4400` y abre <http://localhost:4400/>. |
-| Se queda en "Descargar el modelo" | Revisa tu conexión: la primera vez descarga el modelo de Hugging Face. |
-| Aparece "La GPU falló, reintentando en CPU…" | No tienes que hacer nada: la app vuelve a empezar sola con la CPU. |
-| "Este archivo no tiene pista de audio" | El video no tiene sonido; prueba con otro archivo. |
-| "Copiar" no funciona | Abre la app en `localhost` (no con la IP de tu red): el navegador solo permite copiar en `localhost` o `https`. |
-| Quieres liberar espacio de los modelos | En Chrome: Configuración → Privacidad y seguridad → Datos de sitios → busca `localhost` y bórralos. |
+| `pnpm` isn't recognized | Install it with `npm install -g pnpm` and open a new terminal. |
+| Error about the Node version | Update Node.js to version 24 or later. |
+| Port 4321 is taken | Run `pnpm dev --port 4400` and open <http://localhost:4400/en/>. |
+| Stuck on "Download the model" | Check your connection: the first run downloads the model from Hugging Face. |
+| "The GPU failed, retrying on the CPU…" appears | Nothing to do: the app starts over on the CPU by itself. |
+| "This file has no audio track" | The video has no sound; try another file. |
+| "Copy" doesn't work | Open the app on `localhost` (not your network IP): browsers only allow copying on `localhost` or `https`. |
+| You want to free the space used by the models | In Chrome: Settings → Privacy and security → Site data → find `localhost` and delete it. |
 
-## Cómo está hecho
+## How it's built
 
-Sitio estático con [Astro](https://astro.build) y [Tailwind CSS](https://tailwindcss.com). La IA corre en el navegador con [transformers.js](https://huggingface.co/docs/transformers.js).
+A static site with [Astro](https://astro.build) and [Tailwind CSS](https://tailwindcss.com). The AI runs in the browser with [transformers.js](https://huggingface.co/docs/transformers.js).
 
-| Pieza | Archivo |
+| Part | File |
 | --- | --- |
-| Página e interfaz | `src/components/App.astro`, `src/scripts/main.ts` |
-| Estilos (modo oscuro, acento verde) | `src/styles/global.css` |
-| Textos de la interfaz en español e inglés | `src/i18n/ui.ts` |
-| Extraer el audio (WebCodecs con mediabunny; FFmpeg WASM de respaldo) | `src/scripts/media/audio.ts` |
-| Whisper en un Web Worker (detección de idioma, texto en vivo) | `src/scripts/transcriber.worker.ts` |
-| Cliente de los workers (reintento en CPU si falla la GPU, cancelar) | `src/scripts/transformersClient.ts` |
-| Segmentos, párrafos, vista en vivo y exportar a texto | `src/scripts/transcript.ts` |
-| Traducción (traductor de Chrome → MarianMT → NLLB) | `src/scripts/translation.ts`, `src/scripts/translation.worker.ts` |
-| Exportar a Word | `src/scripts/exportDocx.ts` |
-| Idiomas y modelos | `src/scripts/languages.ts` |
-| Pruebas | `tests/transcript.test.ts` |
+| Page and interface | `src/components/App.astro`, `src/scripts/main.ts` |
+| Styles (dark mode, green accent) | `src/styles/global.css` |
+| Interface text in Spanish and English | `src/i18n/ui.ts` |
+| Audio extraction (WebCodecs through mediabunny; FFmpeg WASM as fallback) | `src/scripts/media/audio.ts` |
+| Whisper in a Web Worker (language detection, live text, pause) | `src/scripts/transcriber.worker.ts` |
+| Worker client (CPU retry when the GPU fails, pause, cancel) | `src/scripts/transformersClient.ts` |
+| Segments, paragraphs, live view and text export | `src/scripts/transcript.ts` |
+| Translation (Chrome's translator → MarianMT → NLLB) | `src/scripts/translation.ts`, `src/scripts/translation.worker.ts` |
+| Word export | `src/scripts/exportDocx.ts` |
+| Languages and models | `src/scripts/languages.ts` |
+| Tests | `tests/transcript.test.ts` |
 
-## Licencia
+## License
 
-Contiene código de subvid.app, publicado bajo la [PolyForm Noncommercial License 1.0.0](LICENSE): se puede usar para fines personales y no comerciales, pero no para fines comerciales.
+Contains code from subvid.app, released under the [PolyForm Noncommercial License 1.0.0](LICENSE): you may use it for personal and noncommercial purposes, but not for commercial ones.
 
 Required Notice: Copyright (c) 2026 midudev and contributors.
