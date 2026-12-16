@@ -1,0 +1,27 @@
+---
+import "@/styles/global.css"
+import { STRINGS, type UiLang } from "@/i18n/ui.ts"
+
+interface Props {
+  lang: UiLang
+}
+const { lang } = Astro.props
+const t = STRINGS[lang]
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>{t.meta.title}</title>
+    <meta name="description" content={t.meta.description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate" hreflang="es" href="/" />
+    <link rel="alternate" hreflang="en" href="/en/" />
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

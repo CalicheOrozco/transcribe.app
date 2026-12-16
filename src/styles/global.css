@@ -1,0 +1,115 @@
+@import "tailwindcss";
+
+@theme {
+  --color-accent: #34d399; /* emerald-400 */
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+  accent-color: var(--color-accent);
+}
+
+body {
+  @apply min-h-dvh bg-slate-950 text-slate-200 antialiased;
+}
+
+.card {
+  @apply rounded-2xl border border-slate-800 bg-slate-900/60 p-5;
+}
+
+.btn {
+  @apply inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-3 text-sm font-medium text-slate-100 transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40;
+}
+.btn-primary {
+  @apply border-emerald-400 bg-emerald-500 text-slate-950 hover:bg-emerald-400;
+}
+.btn-danger {
+  @apply border-rose-500/60 bg-rose-500/10 text-rose-200 hover:bg-rose-500/20;
+}
+
+.field {
+  @apply min-h-9 rounded-lg border border-slate-700 bg-slate-900 px-2.5 text-sm text-slate-100;
+}
+.label {
+  @apply mb-1 block text-xs font-medium tracking-wide text-slate-400 uppercase;
+}
+
+/* Segmented control built from native radios. */
+.segmented {
+  @apply inline-flex rounded-lg border border-slate-700 bg-slate-900 p-0.5;
+}
+.segmented label {
+  @apply cursor-pointer rounded-md px-3 py-1.5 text-sm text-slate-300;
+}
+.segmented label:has(input:checked) {
+  @apply bg-emerald-500/20 font-medium text-emerald-200;
+}
+.segmented label:has(input:focus-visible) {
+  @apply outline-2 outline-emerald-400;
+}
+.segmented input {
+  @apply sr-only;
+}
+
+progress {
+  @apply h-1.5 w-full;
+}
+
+/* Process steps */
+.step {
+  @apply grid grid-cols-[1.5rem_1fr] gap-x-3 py-2;
+}
+.step-icon {
+  @apply mt-0.5 grid size-5 place-items-center rounded-full border border-slate-600 text-[11px] text-slate-500;
+}
+.step[data-state="active"] .step-icon {
+  @apply border-emerald-400 text-emerald-300;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+.step[data-state="done"] .step-icon {
+  @apply border-emerald-400 bg-emerald-400 text-slate-950;
+}
+.step[data-state="error"] .step-icon {
+  @apply border-rose-400 bg-rose-400 text-slate-950;
+}
+.step[data-state="pending"] .step-title {
+  @apply text-slate-500;
+}
+@keyframes pulse {
+  50% { opacity: 0.45; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .step[data-state="active"] .step-icon { animation: none; }
+}
+
+/* Transcript */
+.seg-row {
+  @apply grid gap-x-4 rounded-lg px-2 py-1.5;
+  grid-template-columns: 4.5rem 1fr;
+}
+.with-translation .seg-row {
+  grid-template-columns: 4.5rem 1fr 1fr;
+}
+.seg-row.is-active,
+.seg-span.is-active {
+  @apply bg-emerald-500/15;
+}
+.seg-time {
+  @apply h-fit rounded px-1 text-left font-mono text-xs text-emerald-300 tabular-nums hover:bg-emerald-500/20;
+  padding-block: 0.2rem;
+}
+.seg-text {
+  @apply rounded px-1 leading-relaxed outline-none focus:bg-slate-800 focus:ring-1 focus:ring-emerald-400/60;
+}
+.seg-tr {
+  @apply px-1 leading-relaxed text-slate-400;
+}
+.seg-row.is-stale .seg-tr {
+  @apply text-amber-300/80 line-through decoration-amber-300/40;
+}
+.seg-span {
+  @apply cursor-pointer rounded hover:bg-slate-800;
+}
+.is-live {
+  @apply text-slate-400;
+}
