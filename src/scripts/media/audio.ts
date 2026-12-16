@@ -136,8 +136,16 @@ export function createAudioService(options: AudioServiceOptions) {
     if (typeof AudioDecoder === "undefined") return null
     options.onStep("extracting")
     options.onProgress(0)
-    const { ALL_FORMATS, BlobSource, BufferTarget, Conversion, Input, Output, WavOutputFormat } =
-      await import("@/scripts/media/mediabunny.ts")
+    const {
+      ALL_FORMATS,
+      AudioSampleSink,
+      BlobSource,
+      BufferTarget,
+      Conversion,
+      Input,
+      Output,
+      WavOutputFormat,
+    } = await import("@/scripts/media/mediabunny.ts")
     const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS })
     try {
       const track = await input.getPrimaryAudioTrack()
@@ -146,6 +154,10 @@ export function createAudioService(options: AudioServiceOptions) {
       // WebCodecs decodes HE-AAC (SBR/PS) inconsistently across browsers.
       if ((await track.getCodec()) === "aac" && (await track.getCodecParameterString()) !== "mp4a.40.2")
         return null
+      // Some AAC streams with implicit SBR are labelled AAC-LC but decode at twice
+      // the declared rate: the audio comes out stretched while its total length
+      // still matches the track, so the duration check below can't catch it.
+      if (!(await decodesAtDeclaredRate(track, AudioSampleSink))) return null
 
       const target = new BufferTarget()
       const conversion = await Conversion.init({
@@ -210,6 +222,53 @@ export function createAudioService(options: AudioServiceOptions) {
   }
 
   return { extractAudio }
+}
+
+/**
+ * Decodes about a second of the track and checks the decoder's output against
+ * the container: the same sample rate, and as many seconds of audio as the
+ * timestamps span. False means FFmpeg should decode the file instead.
+ */
+async function decodesAtDeclaredRate(track: any, AudioSampleSink: any): Promise<boolean> {
+  try {
+    const declared: number = track.sampleRate
+    const start: number = (await track.getFirstTimestamp?.()) ?? 0
+    const sink = new AudioSampleSink(track)
+    let first: number | null = null
+    let lastStart = 0
+    let lastSeconds = 0
+    let seconds = 0
+    let count = 0
+    for await (const sample of sink.samples(start, start + 1)) {
+      try {
+        if (declared && sample.sampleRate !== declared) {
+          console.warn("[audio] decoder sample rate differs from the track", {
+            declared,
+            decoded: sample.sampleRate,
+          })
+          return false
+        }
+        first ??= sample.timestamp
+        lastStart = sample.timestamp
+        lastSeconds = sample.numberOfFrames / sample.sampleRate
+        seconds += lastSeconds
+        count++
+      } finally {
+        sample.close()
+      }
+    }
+    if (first === null || count < 3) return true
+    const span = lastStart - first
+    const decoded = seconds - lastSeconds
+    if (span > 0 && Math.abs(decoded - span) > span * 0.05) {
+      console.warn("[audio] decoded audio doesn't match its timestamps", { decoded, span })
+      return false
+    }
+    return true
+  } catch (error) {
+    console.warn("[audio] sample-rate probe failed, using FFmpeg", error)
+    return false
+  }
 }
 
 export class NoAudioError extends Error {

@@ -7,9 +7,12 @@
 //   → { id, type: "transcribe", payload: { audio, language } }   // audio transferred
 //   ← { type: "progress", key: "asr", payload }        // model-download progress
 //   ← { type: "language", language }                    // detected/forced language
+//   → { type: "pause" } / { type: "resume" }            // no reply; pauses between windows
 //   ← { type: "chunk-start", index, total, offset }     // a 30 s window starts decoding
-//   ← { type: "partial", index, event, time?, text? }   // live text of that window
+//   ← { type: "partial", index, event, time?, text? }   // live text of that window; times
+//                                                       // are seconds from the window start
 //   ← { type: "chunk-end", index, total }               // a window finished
+//   ← { type: "paused" } / { type: "resumed" }          // a pause took effect / ended
 //   ← { id, type: "done", result? }
 //   ← { id, type: "error", error, gpuFailed }
 
@@ -137,37 +140,100 @@ async function transcribe(payload: any) {
 
   const total = windowCount(audio.length)
   const jumpSeconds = CHUNK_LENGTH_S - 2 * STRIDE_LENGTH_S
-  let index = 0
-  post({ type: "chunk-start", index, total, offset: 0 })
+  let index = -1
 
-  // The pipeline calls generate() once per window and generate() ends the
-  // streamer after each one: that drives the live text and the progress.
+  // Whisper decodes each 30 s window in one or more passes (a "seek" loop):
+  // when a pass stops mid-sentence, the next one starts again at the end of
+  // its last complete segment, and its timestamps restart at 0. The streamer
+  // ends after every pass, so passes are not windows. Times sent to the page
+  // are relative to the window: `seekOffset` adds where the current pass began.
+  let seekOffset = 0
+  let passEnd = 0
+  let newPass = false
+  const startPassIfNeeded = () => {
+    if (!newPass) return
+    newPass = false
+    seekOffset += passEnd
+    passEnd = 0
+    // The unfinished segment of the previous pass is decoded again.
+    post({ type: "partial", index, event: "reseek" })
+  }
   const streamer: any = new WhisperTextStreamer(recognizer.tokenizer, {
     skip_prompt: true,
-    on_chunk_start: (time: number) => post({ type: "partial", index, event: "start", time }),
-    callback_function: (text: string) => post({ type: "partial", index, event: "text", text }),
-    on_chunk_end: (time: number) => post({ type: "partial", index, event: "end", time }),
+    on_chunk_start: (time: number) => {
+      startPassIfNeeded()
+      post({ type: "partial", index, event: "start", time: seekOffset + time })
+    },
+    callback_function: (text: string) => {
+      startPassIfNeeded()
+      post({ type: "partial", index, event: "text", text })
+    },
+    on_chunk_end: (time: number) => {
+      passEnd = time
+      post({ type: "partial", index, event: "end", time: seekOffset + time })
+    },
     on_finalize: () => {
-      post({ type: "chunk-end", index, total })
       streamer.waiting_for_timestamp = false
-      index += 1
-      if (index < total)
-        post({ type: "chunk-start", index, total, offset: index * jumpSeconds })
+      newPass = true
     },
   })
 
-  const output = await recognizer(audio, {
-    chunk_length_s: CHUNK_LENGTH_S,
-    stride_length_s: STRIDE_LENGTH_S,
-    return_timestamps: true,
-    language,
-    streamer,
-  })
-  return { output, language, device: recognizerDevice }
+  // The pipeline calls model.generate() exactly once per window: that marks
+  // the window boundaries, and it is where a pause waits.
+  const model = recognizer.model
+  const generate = model.generate
+  model.generate = async function (...args: any[]) {
+    if (pauseGate) {
+      post({ type: "paused" })
+      await pauseGate
+      post({ type: "resumed" })
+    }
+    index += 1
+    seekOffset = 0
+    passEnd = 0
+    newPass = false
+    post({ type: "chunk-start", index, total, offset: index * jumpSeconds })
+    try {
+      return await generate.apply(this, args)
+    } finally {
+      post({ type: "chunk-end", index, total })
+    }
+  }
+
+  try {
+    const output = await recognizer(audio, {
+      chunk_length_s: CHUNK_LENGTH_S,
+      stride_length_s: STRIDE_LENGTH_S,
+      return_timestamps: true,
+      language,
+      streamer,
+    })
+    return { output, language, device: recognizerDevice }
+  } finally {
+    model.generate = generate
+    setPaused(false)
+  }
+}
+
+// Pausing takes effect when the current window finishes.
+let pauseGate: Promise<void> | null = null
+let releasePause: (() => void) | null = null
+function setPaused(on: boolean) {
+  if (on && !pauseGate) {
+    pauseGate = new Promise((resolve) => (releasePause = resolve))
+  } else if (!on && pauseGate) {
+    releasePause?.()
+    pauseGate = null
+    releasePause = null
+  }
 }
 
 self.onmessage = async (event: MessageEvent) => {
   const { id, type, payload } = event.data || {}
+  if (type === "pause" || type === "resume") {
+    setPaused(type === "pause")
+    return
+  }
   try {
     if (type === "ensure-asr") {
       await ensureRecognizer(payload)

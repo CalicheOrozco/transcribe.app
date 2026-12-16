@@ -14,11 +14,11 @@ type PendingRequest = {
 
 type TransformersClientOptions = {
   onProgress?: (key: string, payload: unknown) => void
-  /** Live transcription events: language, chunk-start, partial, chunk-end. */
+  /** Live transcription events: language, chunk-start, partial, chunk-end, paused, resumed. */
   onEvent?: (event: any) => void
 }
 
-const LIVE_EVENTS = new Set(["language", "chunk-start", "partial", "chunk-end"])
+const LIVE_EVENTS = new Set(["language", "chunk-start", "partial", "chunk-end", "paused", "resumed"])
 
 // Thrown for requests that failed on WebGPU and couldn't be re-sent (their
 // buffers were transferred). The worker has already been restarted on WASM,
@@ -60,6 +60,8 @@ export function createTransformersClient(options: TransformersClientOptions = {}
   const devices: Partial<Record<WorkerTarget, string>> = {}
   const stallTimers: Partial<Record<WorkerTarget, ReturnType<typeof setTimeout>>> = {}
   const pending = new Map<number, PendingRequest>()
+  // A paused job sends nothing, which must not look like a stalled GPU.
+  const paused: Record<WorkerTarget, boolean> = { asr: false, translation: false }
   let reqId = 0
 
   function targetFor(type: string): WorkerTarget {
@@ -92,7 +94,7 @@ export function createTransformersClient(options: TransformersClientOptions = {}
   // (Re)starts the stall timer while a WebGPU job is in flight.
   function watchForStall(target: WorkerTarget) {
     clearTimeout(stallTimers[target])
-    if (devices[target] !== "webgpu" || !hasPendingJob(target)) return
+    if (devices[target] !== "webgpu" || paused[target] || !hasPendingJob(target)) return
     stallTimers[target] = setTimeout(() => {
       if (!hasPendingJob(target)) return
       console.warn(`[transformers] ${target}: WebGPU stalled, using WASM`)
@@ -102,6 +104,7 @@ export function createTransformersClient(options: TransformersClientOptions = {}
 
   function restartOnCpu(target: WorkerTarget) {
     clearTimeout(stallTimers[target])
+    paused[target] = false
     delete devices[target]
     workers[target]?.terminate()
     delete workers[target]
@@ -186,9 +189,17 @@ export function createTransformersClient(options: TransformersClientOptions = {}
     })
   }
 
+  /** Pauses or resumes the running transcription between windows. */
+  function setPaused(target: WorkerTarget, on: boolean) {
+    paused[target] = on
+    workers[target]?.postMessage({ type: on ? "pause" : "resume" })
+    watchForStall(target)
+  }
+
   /** Stops a worker and rejects its pending requests (used to cancel). */
   function terminate(target: WorkerTarget) {
     clearTimeout(stallTimers[target])
+    paused[target] = false
     delete devices[target]
     workers[target]?.terminate()
     delete workers[target]
@@ -199,5 +210,10 @@ export function createTransformersClient(options: TransformersClientOptions = {}
     }
   }
 
-  return { call: send, terminate }
+  return {
+    call: send,
+    terminate,
+    pause: (target: WorkerTarget) => setPaused(target, true),
+    resume: (target: WorkerTarget) => setPaused(target, false),
+  }
 }

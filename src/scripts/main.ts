@@ -36,6 +36,7 @@ export function start() {
     model: $<HTMLSelectElement>("model"),
     start: $<HTMLButtonElement>("start"),
     cancel: $<HTMLButtonElement>("cancel"),
+    pause: $<HTMLButtonElement>("pause"),
     process: $("process"),
     elapsed: $("elapsed"),
     remaining: $("remaining"),
@@ -81,6 +82,9 @@ export function start() {
   let transcribeStartedAt = 0
   let runStartedAt = 0
   let clock: ReturnType<typeof setInterval> | undefined
+  // Pause: requested by the user, and the moment it took effect (0 = not yet).
+  let pauseRequested = false
+  let pausedAt = 0
   let liveRender = 0
 
   // ── Services ──
@@ -204,12 +208,51 @@ export function start() {
 
   // ── Transcription run ──
   ui.start.addEventListener("click", () => void run())
-  ui.cancel.addEventListener("click", () => cancel())
+  ui.cancel.addEventListener("click", () => {
+    if (confirm(t.options.confirmCancel)) cancel()
+  })
+  ui.pause.addEventListener("click", () => setPaused(!pauseRequested))
+
+  function setPaused(on: boolean) {
+    if (!running || on === pauseRequested) return
+    pauseRequested = on
+    ui.pause.textContent = on ? t.options.resume : t.options.pause
+    ui.pause.setAttribute("aria-pressed", String(on))
+    if (on) {
+      client.pause("asr")
+      setStatus(t.process.pausing)
+    } else {
+      client.resume("asr")
+      resumeClock()
+      setStatus("")
+    }
+  }
+
+  // The elapsed time and the estimate leave out the time spent paused.
+  function resumeClock() {
+    if (!pausedAt) return
+    const pausedFor = performance.now() - pausedAt
+    pausedAt = 0
+    runStartedAt += pausedFor
+    if (transcribeStartedAt) transcribeStartedAt += pausedFor
+    clearInterval(clock)
+    clock = setInterval(tickClock, 1000)
+    tickClock()
+  }
+
+  function resetPause() {
+    pauseRequested = false
+    pausedAt = 0
+    ui.pause.hidden = true
+    ui.pause.textContent = t.options.pause
+    ui.pause.setAttribute("aria-pressed", "false")
+  }
 
   function setRunning(on: boolean) {
     running = on
     ui.start.disabled = on || !file
     ui.cancel.hidden = !on
+    if (!on) resetPause()
     ui.audioLang.disabled = on
     ui.model.disabled = on
     if (!on) {
@@ -245,6 +288,7 @@ export function start() {
     runStartedAt = performance.now()
     transcribeStartedAt = 0
     windowsDone = 0
+    resetPause()
     clearInterval(clock)
     clock = setInterval(tickClock, 1000)
     tickClock()
@@ -284,6 +328,7 @@ export function start() {
       setStep("transcribe", "active", "")
       setStepProgress("transcribe", 0)
       ui.liveBadge.hidden = false
+      ui.pause.hidden = false
       const result: any = await client.call(
         "transcribe",
         { audio, language: forced || null },
@@ -347,6 +392,9 @@ export function start() {
         else if (event.event === "text") {
           if (!w.parts.length) w.parts.push({ start: 0, text: "" })
           w.parts[w.parts.length - 1].text += event.text
+        } else if (event.event === "reseek") {
+          // A new decoding pass redoes the last, unfinished sentence.
+          if (w.parts.length && w.parts[w.parts.length - 1].end == null) w.parts.pop()
         } else if (event.event === "end" && w.parts.length) {
           w.parts[w.parts.length - 1].end = event.time
           updateTranscribeProgress(Math.min(1, event.time / CHUNK_LENGTH_S))
@@ -358,6 +406,13 @@ export function start() {
         windowsDone = event.index + 1
         updateTranscribeProgress(1)
         tickClock()
+        break
+      case "paused":
+        if (!pauseRequested) break
+        pausedAt = performance.now()
+        clearInterval(clock)
+        tickClock()
+        setStatus(t.process.paused)
         break
     }
   }
