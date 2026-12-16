@@ -216,8 +216,7 @@ export function start() {
   function setPaused(on: boolean) {
     if (!running || on === pauseRequested) return
     pauseRequested = on
-    ui.pause.textContent = on ? t.options.resume : t.options.pause
-    ui.pause.setAttribute("aria-pressed", String(on))
+    setPauseButton(on)
     if (on) {
       client.pause("asr")
       setStatus(t.process.pausing)
@@ -244,8 +243,15 @@ export function start() {
     pauseRequested = false
     pausedAt = 0
     ui.pause.hidden = true
-    ui.pause.textContent = t.options.pause
-    ui.pause.setAttribute("aria-pressed", "false")
+    setPauseButton(false)
+  }
+
+  // Icon-only button: the icon swaps through data-paused, the name through the label.
+  function setPauseButton(paused: boolean) {
+    ui.pause.toggleAttribute("data-paused", paused)
+    const label = paused ? t.options.resume : t.options.pause
+    ui.pause.title = label
+    ui.pause.setAttribute("aria-label", label)
   }
 
   function setRunning(on: boolean) {
